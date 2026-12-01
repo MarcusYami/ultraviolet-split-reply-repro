@@ -1,6 +1,6 @@
 module github.com/example/uv-split-repro
 
-go 1.25
+go 1.26.0
 
 require github.com/charmbracelet/ultraviolet v0.0.0-20261008173134-6b8d4baf91b4
 
