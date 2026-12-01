@@ -6,7 +6,7 @@ reads. If the second read comes more than `DefaultEscTimeout` (50 ms) after the 
 unfinished sequence, and the rest of the reply is typed into the program as keys.
 
 Public modules only (ultraviolet). Pinned: ultraviolet `6b8d4baf91b4`, Go 1.27.1 (the version of the failing
-runs; `go.mod` says 1.25 as the floor). Nothing here needs a console host, a ConPTY, or any load to show the
+runs; `go.mod` says 1.26.0 as the floor, as `go mod tidy` sets it for this ultraviolet). Nothing here needs a console host, a ConPTY, or any load to show the
 mechanism.
 
 ## The case
@@ -45,23 +45,30 @@ itself, over a real ConPTY, is the CI record below.
 
 ## Results
 
-Not filled in yet. The tables below are for the runs of `repro.yml` and of `run.sh`; a cell reads
-"split of runs" (runs where the reply arrived cut and its tail was typed as keys). A blank cell is a line that
-has not been run.
+From one run of `repro.yml` on GitHub's hosted runners, Go 1.27.1, ultraviolet `6b8d4baf91b4`:
+[run 46747749522](https://github.com/MarcusYami/ultraviolet-split-reply-repro/actions/runs/46747749522). A
+`cmd/load` cell reads "split of runs" (runs where the reply arrived cut and its tail was typed as keys). The
+macOS job was cancelled by GitHub before it started (no runner acquired), so its cells are blank.
 
 **`cmd/load`, 200 runs per line**
 
 | Line | macOS | Linux | Windows |
 |---|---|---|---|
-| none (0 busy per CPU) | | | not built there |
-| inproc (3 busy per CPU) | | | not built there |
-| heavy (10 busy per CPU) | | | not built there |
+| none (0 busy per CPU) | | 0 of 200 | not built there |
+| inproc (3 busy per CPU) | | 0 of 200 | not built there |
+| heavy (10 busy per CPU) | | 0 of 200 | not built there |
 
 **Decoder test and the two reader tests**
 
 | | macOS | Linux | Windows |
 |---|---|---|---|
-| `go test ./...` | | | |
+| `go test ./...` | | pass: 4 of 4 | pass: 2 of 2 (the decoder tests; the reader tests are not built there) |
+
+On Linux (4 CPUs) the two halves written back to back into a pipe never arrived 50 ms apart, even with 10
+busy goroutines per CPU, so `cmd/load` saw no split there. That matches the case above: the cut comes from
+the Windows console reader and a loaded console host, not from a Unix pipe. The decoder tests show the decoding
+side on Linux and Windows, and the reader test shows the rest: `TestLongPauseTypesTheTail` on Linux decoded the reply cut 200 ms apart as
+`UnknownEvent "\x1b[?20"` followed by six `KeyPressEvent`s, `2 6 ; 0 $ y`.
 
 **The Windows reader over a real ConPTY: the CI record**
 
