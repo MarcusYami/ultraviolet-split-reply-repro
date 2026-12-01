@@ -28,7 +28,7 @@ jobs:
           go-version: ${{ inputs.go-version }}
       - name: Tests
         run: go test -v ./...
-      - name: Load lines (not on Windows: the reader reads console records there)
+      - name: "Load lines (not on Windows: the reader reads console records there)"
         if: runner.os != 'Windows'
         shell: bash
         run: N=${{ inputs.runs }} ./run.sh
