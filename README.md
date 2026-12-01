@@ -48,25 +48,27 @@ itself, over a real ConPTY, is the CI record below.
 From one run of `repro.yml` on GitHub's hosted runners, Go 1.27.1, ultraviolet `6b8d4baf91b4`:
 [run 46747749522](https://github.com/MarcusYami/ultraviolet-split-reply-repro/actions/runs/46747749522). A
 `cmd/load` cell reads "split of runs" (runs where the reply arrived cut and its tail was typed as keys). The
-macOS job was cancelled by GitHub before it started (no runner acquired), so its cells are blank.
+macOS job was first cancelled by GitHub before it started (no runner acquired); its cells are from the job's
+rerun in the same run.
 
 **`cmd/load`, 200 runs per line**
 
-| Line | macOS | Linux | Windows |
+| Line | macOS (3 CPUs) | Linux (4 CPUs) | Windows |
 |---|---|---|---|
-| none (0 busy per CPU) | | 0 of 200 | not built there |
-| inproc (3 busy per CPU) | | 0 of 200 | not built there |
-| heavy (10 busy per CPU) | | 0 of 200 | not built there |
+| none (0 busy per CPU) | 0 of 200 | 0 of 200 | not built there |
+| inproc (3 busy per CPU) | 0 of 200 | 0 of 200 | not built there |
+| heavy (10 busy per CPU) | 1 of 200 | 0 of 200 | not built there |
 
 **Decoder test and the two reader tests**
 
 | | macOS | Linux | Windows |
 |---|---|---|---|
-| `go test ./...` | | pass: 4 of 4 | pass: 2 of 2 (the decoder tests; the reader tests are not built there) |
+| `go test ./...` | pass: 4 of 4 | pass: 4 of 4 | pass: 2 of 2 (the decoder tests; the reader tests are not built there) |
 
-On Linux (4 CPUs) the two halves written back to back into a pipe never arrived 50 ms apart, even with 10
-busy goroutines per CPU, so `cmd/load` saw no split there. That matches the case above: the cut comes from
-the Windows console reader and a loaded console host, not from a Unix pipe. The decoder tests show the decoding
+On Linux the two halves written back to back into a pipe never arrived 50 ms apart, even with 10 busy
+goroutines per CPU, so `cmd/load` saw no split there. On macOS one run in 200 split at 10 busy goroutines per
+CPU, and none at the lighter lines: a Unix pipe can cut the reply too, but only under heavy load and rarely.
+The case above, a cut on most loaded runs, comes from the Windows console reader and a loaded console host. The decoder tests show the decoding
 side on Linux and Windows, and the reader test shows the rest: `TestLongPauseTypesTheTail` on Linux decoded the reply cut 200 ms apart as
 `UnknownEvent "\x1b[?20"` followed by six `KeyPressEvent`s, `2 6 ; 0 $ y`.
 
